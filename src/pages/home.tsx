@@ -122,7 +122,7 @@ const PERIODS: [string, string][] = [
   ['year_price', '/年'],
   ['two_year_price', '/2年'],
   ['three_year_price', '/3年'],
-  ['onetime_price', '/永久'],
+  ['onetime_price', '/不限时'],
 ]
 
 type PlanItem = {
@@ -132,6 +132,9 @@ type PlanItem = {
   period: string
   label: string
   orig: number | null
+  transferEnable: number
+  deviceLimit: number | null
+  content: string
 }
 type PayItem = { id: number; name: string }
 
@@ -156,6 +159,9 @@ const buildPlans = (data: unknown[]): PlanItem[] => {
       const price = pl[key]
       if (price != null && Number(price) > 0) {
         const cents = Number(price)
+        const transferEnable = Number(pl.transfer_enable ?? 0)
+        const rawDev = pl.device_limit != null ? Number(pl.device_limit) : 0
+        const rawContent = String(pl.content ?? '').replace(/<[^>]+>/g, '').trim()
         out.push({
           id: Number(pl.id),
           name: String(pl.name ?? '套餐'),
@@ -163,6 +169,9 @@ const buildPlans = (data: unknown[]): PlanItem[] => {
           period: key,
           label,
           orig: key === 'onetime_price' && cents === 99900 ? 199900 : null,
+          transferEnable: Number.isFinite(transferEnable) ? transferEnable : 0,
+          deviceLimit: Number.isFinite(rawDev) && rawDev > 0 ? rawDev : null,
+          content: rawContent,
         })
       }
     }
@@ -383,11 +392,28 @@ const PurchaseDialog = ({
   const [payId, setPayId] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [buying, setBuying] = useState(false)
+  const [planTab, setPlanTab] = useState<'all' | 'recurring' | 'onetime'>('all')
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
   const [noAuth, setNoAuth] = useState(false)
   const loadSeqRef = useRef(0)
+
+  const hasOnetime = useMemo(
+    () => plans.some((p) => p.period === 'onetime_price'),
+    [plans],
+  )
+  const hasRecurring = useMemo(
+    () => plans.some((p) => p.period !== 'onetime_price'),
+    [plans],
+  )
+  const visiblePlans = useMemo(() => {
+    if (planTab === 'onetime')
+      return plans.filter((p) => p.period === 'onetime_price')
+    if (planTab === 'recurring')
+      return plans.filter((p) => p.period !== 'onetime_price')
+    return plans
+  }, [plans, planTab])
 
   // 按所选套餐金额过滤支付方式(支付宝≤¥300 / 微信≤¥1000)；若全部超限则兜底显示全部
   const availablePays = useMemo(() => {
@@ -637,10 +663,80 @@ const PurchaseDialog = ({
           </div>
         ) : (
           <>
+            {hasOnetime && hasRecurring && (
+              <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+                {(
+                  [
+                    ['all', '全部套餐'],
+                    ['recurring', '按周期'],
+                    ['onetime', '不限时流量'],
+                  ] as const
+                ).map(([key, text]) => {
+                  const activeTab = planTab === key
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setPlanTab(key)
+                        const nextList =
+                          key === 'onetime'
+                            ? plans.filter((x) => x.period === 'onetime_price')
+                            : key === 'recurring'
+                              ? plans.filter(
+                                  (x) => x.period !== 'onetime_price',
+                                )
+                              : plans
+                        if (
+                          nextList.length > 0 &&
+                          (!selected ||
+                            !nextList.some(
+                              (x) =>
+                                x.id === selected.id &&
+                                x.period === selected.period,
+                            ))
+                        ) {
+                          setSelected(nextList[0])
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: '7px 0',
+                        borderRadius: 999,
+                        border: activeTab
+                          ? '1px solid #e040fb'
+                          : '1px solid rgba(255,255,255,0.14)',
+                        background: activeTab
+                          ? 'linear-gradient(135deg,#e040fb,#7c4dff)'
+                          : 'rgba(255,255,255,0.05)',
+                        color: '#fff',
+                        fontSize: 12.5,
+                        fontWeight: activeTab ? 700 : 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {text}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {plans.map((p) => {
+              {visiblePlans.map((p) => {
                 const active =
                   selected?.period === p.period && selected?.id === p.id
+                const isOnetime = p.period === 'onetime_price'
+                const metaParts: string[] = []
+                if (p.transferEnable > 0) {
+                  metaParts.push(
+                    isOnetime
+                      ? `⏰ 不限时 ${p.transferEnable}GB`
+                      : `📦 每月 ${p.transferEnable}GB`,
+                  )
+                }
+                metaParts.push(
+                  p.deviceLimit ? `📱 限 ${p.deviceLimit} 台设备` : '📱 不限设备',
+                )
                 return (
                   <div
                     key={`${p.id}-${p.period}`}
@@ -655,45 +751,75 @@ const PurchaseDialog = ({
                       borderRadius: 14,
                       padding: '13px 16px',
                       cursor: 'pointer',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
                     }}
                   >
-                    <div style={{ fontSize: 15, fontWeight: 700 }}>
-                      {p.name}
-                      <span
-                        style={{
-                          color: 'rgba(255,255,255,0.5)',
-                          fontWeight: 400,
-                          fontSize: 13,
-                          marginLeft: 4,
-                        }}
-                      >
-                        {p.label}
-                      </span>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <span style={{ fontSize: 19, fontWeight: 800 }}>
-                        {yuan(p.price)}
-                      </span>
-                      {p.orig && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ fontSize: 15, fontWeight: 700 }}>
+                        {p.name}
                         <span
                           style={{
-                            marginLeft: 6,
-                            color: 'rgba(255,255,255,0.4)',
-                            textDecoration: 'line-through',
+                            color: 'rgba(255,255,255,0.55)',
+                            fontWeight: 400,
                             fontSize: 13,
+                            marginLeft: 4,
                           }}
                         >
-                          {yuan(p.orig)}
+                          {p.label}
                         </span>
-                      )}
+                      </div>
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <span style={{ fontSize: 19, fontWeight: 800 }}>
+                          {yuan(p.price)}
+                        </span>
+                        {p.orig && (
+                          <span
+                            style={{
+                              marginLeft: 6,
+                              color: 'rgba(255,255,255,0.4)',
+                              textDecoration: 'line-through',
+                              fontSize: 13,
+                            }}
+                          >
+                            {yuan(p.orig)}
+                          </span>
+                        )}
+                      </div>
                     </div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: 'rgba(255,255,255,0.72)',
+                        marginTop: 5,
+                      }}
+                    >
+                      {metaParts.join(' · ')}
+                    </div>
+                    {active && p.content && (
+                      <div
+                        style={{
+                          marginTop: 8,
+                          paddingTop: 8,
+                          borderTop: '1px solid rgba(255,255,255,0.1)',
+                          fontSize: 12,
+                          lineHeight: 1.7,
+                          color: 'rgba(255,255,255,0.82)',
+                          whiteSpace: 'pre-line',
+                        }}
+                      >
+                        {p.content}
+                      </div>
+                    )}
                   </div>
                 )
               })}
-              {plans.length === 0 && (
+              {visiblePlans.length === 0 && (
                 <div
                   style={{
                     color: 'rgba(255,255,255,0.5)',
