@@ -7,6 +7,7 @@ import {
   finishRouteRefresh,
   refreshSuccessText,
   selectableNodeNames,
+  updateOrHealProfile,
 } from './refresh-routes.ts'
 
 const GROUP = '节点选择'
@@ -107,6 +108,35 @@ describe('refresh routes', () => {
     assert.equal(result.count, 3)
     assert.equal(result.reselected, null)
     assert.deepEqual(selected, [])
+  })
+
+  it('reimports the latest subscription when the saved route update fails', async () => {
+    const steps: string[] = []
+    const result = await updateOrHealProfile({
+      updateCurrent: async () => {
+        steps.push('update-old-url')
+        throw new Error('old subscribe host failed')
+      },
+      reimportLatest: async () => {
+        steps.push('reimport-new-panel')
+      },
+    })
+    assert.equal(result, 'healed')
+    assert.deepEqual(steps, ['update-old-url', 'reimport-new-panel'])
+  })
+
+  it('does not reimport when the current subscription still updates', async () => {
+    const steps: string[] = []
+    const result = await updateOrHealProfile({
+      updateCurrent: async () => {
+        steps.push('update-old-url')
+      },
+      reimportLatest: async () => {
+        steps.push('reimport-new-panel')
+      },
+    })
+    assert.equal(result, 'updated')
+    assert.deepEqual(steps, ['update-old-url'])
   })
 
   it('does not switch nodes or disconnect when the selected route is gone', async () => {

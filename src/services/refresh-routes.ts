@@ -71,6 +71,21 @@ export const createAutoRefreshGate = (
   }
 }
 
+// 旧订阅地址失效时，先按原配置更新；失败再向面板重拉最新订阅并切换。
+// 成功路径不重拉，避免打断正在用的线路和系统代理。
+export async function updateOrHealProfile(options: {
+  updateCurrent: () => Promise<void>
+  reimportLatest: () => Promise<void>
+}): Promise<'updated' | 'healed'> {
+  try {
+    await options.updateCurrent()
+    return 'updated'
+  } catch {
+    await options.reimportLatest()
+    return 'healed'
+  }
+}
+
 export async function finishRouteRefresh(options: {
   previousNode: string
   groupName: string | null

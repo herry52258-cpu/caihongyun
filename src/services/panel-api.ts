@@ -1,8 +1,15 @@
 // 面板 API 只走 HTTPS 主机名，不写 IP。
-// np1、np2 国内三网最稳，放在最前。nlogin、login 也基本通。
-// k7m2 偶发超时，放在它们后面。旧域名国内基本不通，只做最后兜底，
-// 不记成优先入口，避免拖住首屏。总预算到点就停，给用户一句大白话。
+// w1/w2/w3 是当前可用入口，放在最前。命中后记到本地，下次先走它。
+// 旧域名国内经常不通，只做兜底，不记成优先入口，避免拖住首屏。
+// 总预算到点就停，给用户一句大白话。
+export const PANEL_NEW_HOSTS = [
+  'w1.yuntanlu.com',
+  'w2.yuntanlu.com',
+  'w3.yuntanlu.com',
+] as const
+
 export const PANEL_WEB_HOSTS = [
+  ...PANEL_NEW_HOSTS,
   'api.531069.xyz',
   '531069.xyz',
   'np1.lianjieni.com',
@@ -14,9 +21,6 @@ export const PANEL_WEB_HOSTS = [
 export const PANEL_API_FALLBACK_HOSTS = [
   'lianjieni.com',
   'p2.yuntanlu.com',
-  'w1.yuntanlu.com',
-  'w2.yuntanlu.com',
-  'w3.yuntanlu.com',
 ] as const
 
 export const PANEL_FAST_HOSTS = [
@@ -31,11 +35,11 @@ export const PANEL_API_HOSTS = [
 
 export const PANEL_WEB_ORIGIN = `https://${PANEL_WEB_HOSTS[0]}`
 
-// 下载站。桌面更新清单和安装包都先走这里，dl 只做兜底。
+// 下载站。桌面更新清单和安装包先走 down / dl，ndl 只做兜底。
 export const DOWNLOAD_HOSTS = [
-  'ndl.lianjieni.com',
   'down.yuntanlu.com',
   'dl.yuntanlu.com',
+  'ndl.lianjieni.com',
 ] as const
 
 /**
@@ -346,7 +350,7 @@ export function orderedPanelHosts(storage?: HostStorage | null): string[] {
   const store = storage === undefined ? browserHostStorage() : storage
   const preferred = readPreferredHost(
     store,
-    PANEL_API_HOSTS,
+    PANEL_NEW_HOSTS,
     PANEL_HOST_STORAGE_KEY,
   )
   return orderHosts(PANEL_API_HOSTS, preferred)
@@ -356,7 +360,7 @@ export function panelPageOrigin(storage?: HostStorage | null): string {
   const store = storage === undefined ? browserHostStorage() : storage
   const preferred = readPreferredHost(
     store,
-    PANEL_WEB_HOSTS,
+    PANEL_NEW_HOSTS,
     PANEL_HOST_STORAGE_KEY,
   )
   return `https://${preferred ?? PANEL_WEB_HOSTS[0]}`
@@ -769,7 +773,7 @@ async function panelApiFetchOnRoute(
   const { signal: _callerSignal, ...requestInit } = init
   const preferred = readPreferredHost(
     storage,
-    PANEL_FAST_HOSTS,
+    PANEL_NEW_HOSTS,
     PANEL_HOST_STORAGE_KEY,
   )
   const hosts = orderHosts(deps.hosts ?? PANEL_API_HOSTS, preferred)
@@ -786,7 +790,7 @@ async function panelApiFetchOnRoute(
     rememberPreferredHost(
       storage,
       host,
-      PANEL_FAST_HOSTS,
+      PANEL_NEW_HOSTS,
       PANEL_HOST_STORAGE_KEY,
     )
   }

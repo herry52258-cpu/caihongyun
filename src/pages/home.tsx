@@ -22,9 +22,7 @@ import { useSystemProxyState } from '@/hooks/use-system-proxy-state'
 import { useProxiesData } from '@/providers/app-data-context'
 import {
   calcuProxies,
-  getProfiles,
   openWebUrl,
-  patchProfilesConfig,
   patchVergeConfig,
   updateProfile,
 } from '@/services/cmds'
@@ -36,13 +34,14 @@ import {
   panelPageOrigin,
   resolvePanelPageUrl,
 } from '@/services/panel-api'
-import { importPanelSubscription } from '@/services/panel-subscription'
+import { ensurePanelSubscription } from '@/services/panel-subscription'
 import { fetchCacheData } from '@/services/query-client'
 import {
   REFRESH_FAIL_TEXT,
   createAutoRefreshGate,
   finishRouteRefresh,
   selectableNodeNames,
+  updateOrHealProfile,
   type RefreshRoutesResult,
 } from '@/services/refresh-routes'
 import { flagFor } from '@/utils/node-flag'
@@ -89,25 +88,10 @@ const openPanel = (hashPath: string) => {
 
 const AUTH_KEY = 'caihongyun_auth'
 
-// 登录/连接共用:拿订阅链接 → 多通道导入 → 激活刚导入的配置。
+// 登录/连接/刷新自愈共用:拿订阅链接 → 优先直连服务端域名导入 → 激活刚导入的配置。
 // 返回 true=成功导入并激活。任一步失败向上抛,由调用方决定是否拦截。
 async function ensureSubscription(auth: string): Promise<boolean> {
-  const subRes = await panelApiFetch(`/user/getSubscribe`, {
-    headers: { Authorization: auth },
-  })
-  const subData = await subRes.json()
-  const subUrl = subData.data?.subscribe_url
-  if (!subUrl) return false
-  await importPanelSubscription(subUrl)
-  const profiles = await getProfiles()
-  const items = profiles.items ?? []
-  if (items.length > 0) {
-    const lastItem = items[items.length - 1]
-    if (lastItem?.uid) {
-      await patchProfilesConfig({ current: lastItem.uid })
-    }
-  }
-  return true
+  return ensurePanelSubscription(auth)
 }
 const authHeaders = (): Record<string, string> => ({
   'Content-Type': 'application/json',
@@ -161,7 +145,9 @@ const buildPlans = (data: unknown[]): PlanItem[] => {
         const cents = Number(price)
         const transferEnable = Number(pl.transfer_enable ?? 0)
         const rawDev = pl.device_limit != null ? Number(pl.device_limit) : 0
-        const rawContent = String(pl.content ?? '').replace(/<[^>]+>/g, '').trim()
+        const rawContent = String(pl.content ?? '')
+          .replace(/<[^>]+>/g, '')
+          .trim()
         out.push({
           id: Number(pl.id),
           name: String(pl.name ?? '套餐'),
@@ -735,7 +721,9 @@ const PurchaseDialog = ({
                   )
                 }
                 metaParts.push(
-                  p.deviceLimit ? `📱 限 ${p.deviceLimit} 台设备` : '📱 不限设备',
+                  p.deviceLimit
+                    ? `📱 限 ${p.deviceLimit} 台设备`
+                    : '📱 不限设备',
                 )
                 return (
                   <div
@@ -1267,7 +1255,15 @@ const HomePage = () => {
         const { group: groupName, node } = selectionRef.current
         setRefreshing(true)
         try {
-          await updateProfile(uid, undefined, quiet)
+          await updateOrHealProfile({
+            updateCurrent: () => updateProfile(uid, undefined, quiet),
+            reimportLatest: async () => {
+              const auth = localStorage.getItem(AUTH_KEY)
+              if (!auth) throw new Error(REFRESH_FAIL_TEXT)
+              const imported = await ensureSubscription(auth)
+              if (!imported) throw new Error(REFRESH_FAIL_TEXT)
+            },
+          })
           await mutateProfilesRef.current()
           const { count } = await finishRouteRefresh({
             previousNode: node,

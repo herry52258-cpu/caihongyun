@@ -14,6 +14,7 @@ import {
   PANEL_HOST_STAGGER_MS,
   PANEL_HOST_STORAGE_KEY,
   PANEL_HOST_TIMEOUT_MS,
+  PANEL_NEW_HOSTS,
   PANEL_WEB_HOSTS,
   PANEL_WEB_ORIGIN,
   PanelRequestError,
@@ -111,6 +112,9 @@ describe('panel API host selection', () => {
     assert.deepEqual(
       [...PANEL_API_HOSTS],
       [
+        'w1.yuntanlu.com',
+        'w2.yuntanlu.com',
+        'w3.yuntanlu.com',
         'api.531069.xyz',
         '531069.xyz',
         'np1.lianjieni.com',
@@ -120,17 +124,19 @@ describe('panel API host selection', () => {
         'k7m2.lianjieni.com',
         'lianjieni.com',
         'p2.yuntanlu.com',
-        'w1.yuntanlu.com',
-        'w2.yuntanlu.com',
-        'w3.yuntanlu.com',
       ],
     )
-    assert.equal(PANEL_API_HOSTS[PANEL_API_HOSTS.length - 1], 'w3.yuntanlu.com')
+    assert.deepEqual(
+      [...PANEL_NEW_HOSTS],
+      ['w1.yuntanlu.com', 'w2.yuntanlu.com', 'w3.yuntanlu.com'],
+    )
+    assert.equal(PANEL_API_HOSTS[0], 'w1.yuntanlu.com')
+    assert.equal(PANEL_API_HOSTS[PANEL_API_HOSTS.length - 1], 'p2.yuntanlu.com')
     assert.deepEqual(
       [...DOWNLOAD_HOSTS],
-      ['ndl.lianjieni.com', 'down.yuntanlu.com', 'dl.yuntanlu.com'],
+      ['down.yuntanlu.com', 'dl.yuntanlu.com', 'ndl.lianjieni.com'],
     )
-    assert.equal(PANEL_WEB_ORIGIN, 'https://api.531069.xyz')
+    assert.equal(PANEL_WEB_ORIGIN, 'https://w1.yuntanlu.com')
     assert.equal(PANEL_HOST_TIMEOUT_MS, 8_000)
     assert.equal(PANEL_HOST_STAGGER_MS, 1_500)
     assert.equal(PANEL_API_BUDGET_MS, 20_000)
@@ -161,13 +167,13 @@ describe('panel API host selection', () => {
     assert.equal(calls.length, 2)
     assert.equal(
       calls[0].url,
-      'https://np1.lianjieni.com/api/v1/guest/comm/config',
+      'https://w1.yuntanlu.com/api/v1/guest/comm/config',
     )
     assert.equal(calls[0].init.method, 'GET')
     assert.equal(calls[0].init.body, undefined)
     assert.equal(
       calls[1].url,
-      'https://np1.lianjieni.com/api/v1/passport/auth/login',
+      'https://w1.yuntanlu.com/api/v1/passport/auth/login',
     )
     assert.equal(calls[1].init.method, 'POST')
     assert.equal(calls[1].init.redirect, 'manual')
@@ -196,15 +202,15 @@ describe('panel API host selection', () => {
     assert.equal(calls.length, 3)
     assert.equal(
       calls[0].url,
-      'https://np1.lianjieni.com/api/v1/guest/comm/config',
+      'https://w1.yuntanlu.com/api/v1/guest/comm/config',
     )
     assert.equal(
       calls[1].url,
-      'https://np2.lianjieni.com/api/v1/guest/comm/config',
+      'https://w2.yuntanlu.com/api/v1/guest/comm/config',
     )
     assert.equal(
       calls[2].url,
-      'https://np2.lianjieni.com/api/v1/passport/auth/login',
+      'https://w2.yuntanlu.com/api/v1/passport/auth/login',
     )
     assert.equal(calls[0].init.method, 'GET')
     assert.equal(calls[2].init.method, 'POST')
@@ -227,7 +233,7 @@ describe('panel API host selection', () => {
     const data = await res.json()
     assert.equal(calls.length, 2)
     assert.equal(data.data.auth_data, 'fallback')
-    assert.deepEqual(logs, ['np1.lianjieni.com: 直连连不上或被拒绝'])
+    assert.deepEqual(logs, ['w1.yuntanlu.com: 直连连不上或被拒绝'])
     assertSafeText(logs.join('\n'))
   })
 
@@ -244,7 +250,7 @@ describe('panel API host selection', () => {
     )
     assert.equal((await res.json()).data.auth_data, 'fallback')
     assert.equal(calls.length, 2)
-    assert.deepEqual(logs, ['np1.lianjieni.com: 直连HTTP 502'])
+    assert.deepEqual(logs, ['w1.yuntanlu.com: 直连HTTP 502'])
     assertSafeText(logs.join('\n'))
   })
 
@@ -265,7 +271,7 @@ describe('panel API host selection', () => {
     const data = await res.json()
     assert.equal(calls.length, 2)
     assert.equal(data.data.subscribe_url, 'https://lianjieni.com/s/example')
-    assert.deepEqual(logs, ['np1.lianjieni.com: 直连非JSON响应'])
+    assert.deepEqual(logs, ['w1.yuntanlu.com: 直连非JSON响应'])
   })
 
   it('shows a JSON business rejection immediately and does not try another host', async () => {
@@ -514,6 +520,16 @@ describe('panel API host selection', () => {
     assert.equal(updater.includes('DOWNLOAD_HOSTS'), true)
     assert.equal(login.includes('resolvePanelPageUrl'), true)
     assert.equal(home.includes('resolvePanelPageUrl'), true)
+    assert.equal(login.includes('importPanelSubscription'), true)
+    assert.equal(login.includes('activateLatestImportedProfile'), true)
+    assert.equal(home.includes('ensurePanelSubscription'), true)
+    assert.equal(home.includes('updateOrHealProfile'), true)
+    const subscription = readFileSync(
+      'src/services/panel-subscription.ts',
+      'utf8',
+    )
+    assert.equal(subscription.includes('subscriptionImportUrls'), true)
+    assert.equal(subscription.includes('orderedPanelHosts'), true)
     assert.equal(login.includes('useAppVersion'), true)
     assert.equal(home.includes('useAppVersion'), true)
     assert.equal(updater.includes('readAppVersion'), true)
@@ -550,21 +566,21 @@ describe('panel API host selection', () => {
     assert.equal(/['"]v1\.0\.\d+['"]/.test(updater), false)
     assert.equal(
       JSON.parse(readFileSync('package.json', 'utf8')).version,
-      '1.0.35',
+      '1.0.36',
     )
     assert.equal(
       JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).version,
-      '1.0.35',
+      '1.0.36',
     )
     assert.match(
       readFileSync('src-tauri/Cargo.toml', 'utf8'),
-      /^version = "1.0.35"$/m,
+      /^version = "1.0.36"$/m,
     )
   })
 
   it('tries a remembered panel host first and then the rest in order', async () => {
     const storage = memoryStorage({
-      [PANEL_HOST_STORAGE_KEY]: 'login.lianjieni.com',
+      [PANEL_HOST_STORAGE_KEY]: 'w2.yuntanlu.com',
     })
     const { fetchImpl, calls } = scripted([
       async () => {
@@ -580,13 +596,13 @@ describe('panel API host selection', () => {
     assert.equal((await res.json()).data.auth_data, 'ok')
     assert.equal(
       calls[0].url,
-      'https://login.lianjieni.com/api/v1/passport/auth/login',
+      'https://w2.yuntanlu.com/api/v1/passport/auth/login',
     )
     assert.equal(
       calls[1].url,
-      'https://np1.lianjieni.com/api/v1/passport/auth/login',
+      'https://w1.yuntanlu.com/api/v1/passport/auth/login',
     )
-    assert.equal(storage.getItem(PANEL_HOST_STORAGE_KEY), 'np1.lianjieni.com')
+    assert.equal(storage.getItem(PANEL_HOST_STORAGE_KEY), 'w1.yuntanlu.com')
   })
 
   it('ignores a stored address and a rejected host', async () => {
@@ -599,7 +615,7 @@ describe('panel API host selection', () => {
     await panelApiFetch('/passport/auth/login', {}, { fetchImpl, storage })
     assert.equal(
       calls[0].url,
-      'https://np1.lianjieni.com/api/v1/passport/auth/login',
+      'https://w1.yuntanlu.com/api/v1/passport/auth/login',
     )
     storage.setItem(PANEL_HOST_STORAGE_KEY, 'w1.yuntanlu.com')
     const second = scripted([
@@ -612,9 +628,22 @@ describe('panel API host selection', () => {
     )
     assert.equal(
       second.calls[0].url,
-      'https://np1.lianjieni.com/api/v1/passport/auth/login',
+      'https://w1.yuntanlu.com/api/v1/passport/auth/login',
     )
     assert.equal(second.calls[0].url.includes('203.0.113.10'), false)
+    storage.setItem(PANEL_HOST_STORAGE_KEY, 'login.lianjieni.com')
+    const third = scripted([
+      async () => jsonResponse(200, { data: { auth_data: 'ok' } }),
+    ])
+    await panelApiFetch(
+      '/passport/auth/login',
+      {},
+      { fetchImpl: third.fetchImpl, storage },
+    )
+    assert.equal(
+      third.calls[0].url,
+      'https://w1.yuntanlu.com/api/v1/passport/auth/login',
+    )
   })
 
   it('does not remember a host outside the panel list', async () => {
@@ -645,9 +674,9 @@ describe('panel API host selection', () => {
       hostTimeoutMs: 20,
       budgetMs: 5_000,
     })
-    assert.equal(registerUrl, 'https://np1.lianjieni.com/#/register')
+    assert.equal(registerUrl, 'https://w1.yuntanlu.com/#/register')
     assert.equal(registerUrl.includes('p1.yuntanlu.com'), false)
-    assert.equal(calls[0], 'https://np1.lianjieni.com/api/v1/guest/comm/config')
+    assert.equal(calls[0], 'https://w1.yuntanlu.com/api/v1/guest/comm/config')
     assert.equal(calls.length, PANEL_WEB_HOSTS.length)
     assert.equal(
       calls.some((item) => item.includes('p1.yuntanlu.com')),
@@ -662,8 +691,8 @@ describe('panel API host selection', () => {
           : Promise.resolve(jsonResponse(200, { data: { ok: true } })),
       storage: working,
     })
-    assert.equal(forgetUrl, 'https://np1.lianjieni.com/#/forget')
-    assert.equal(working.getItem(PANEL_HOST_STORAGE_KEY), 'np1.lianjieni.com')
+    assert.equal(forgetUrl, 'https://w1.yuntanlu.com/#/forget')
+    assert.equal(working.getItem(PANEL_HOST_STORAGE_KEY), 'w1.yuntanlu.com')
   })
 
   it('starts the next host before the first timeout and aborts the loser', async () => {
