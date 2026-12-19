@@ -13,19 +13,21 @@ use sysproxy::Sysproxy;
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 
 const ALLOWED_HOSTS: &[&str] = &[
+    "w1.yuntanlu.com",
+    "w2.yuntanlu.com",
+    "w3.yuntanlu.com",
+    "api.531069.xyz",
+    "531069.xyz",
     "nlogin.lianjieni.com",
     "np1.lianjieni.com",
     "login.lianjieni.com",
     "np2.lianjieni.com",
     "lianjieni.com",
     "p2.yuntanlu.com",
-    "w1.yuntanlu.com",
-    "w2.yuntanlu.com",
-    "w3.yuntanlu.com",
     "k7m2.lianjieni.com",
     "down.yuntanlu.com",
-    "ndl.lianjieni.com",
     "dl.yuntanlu.com",
+    "ndl.lianjieni.com",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

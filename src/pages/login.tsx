@@ -11,7 +11,10 @@ import {
   LOGIN_FAIL_TEXT,
   resolvePanelPageUrl,
 } from '@/services/panel-api'
-import { importPanelSubscription } from '@/services/panel-subscription'
+import {
+  activateLatestImportedProfile,
+  importPanelSubscription,
+} from '@/services/panel-subscription'
 
 const apiFetch = panelApiFetch
 
@@ -90,12 +93,13 @@ export default function LoginPage() {
         return
       }
 
-      // 导入订阅到 Clash 核心。
-      // 过期/未开通用户：订阅内容返回 403，importProfile 会失败——但这不该拦住登录。
+      // 优先直连服务端返回的订阅域名，失败再按新面板入口回退，并激活新配置。
+      // 过期/未开通用户：订阅内容返回 403，导入会失败——但这不该拦住登录。
       // 与 Android 一致：仍算登录成功、进首页，由首页显示到期状态并引导购买，
       // 否则用户只看到「网络错误」，会误以为软件坏了。
       try {
         await importPanelSubscription(subUrl)
+        await activateLatestImportedProfile()
       } catch {
         // 订阅导入失败（多为套餐到期）：不报错，照常进首页引导续费
       }
