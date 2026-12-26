@@ -51,15 +51,32 @@ const INITIAL_LOGGED_IN =
   typeof localStorage !== 'undefined' &&
   !!localStorage.getItem(CAIHONGYUN_INIT_KEY)
 
+const activeWindowLabels = new Map<string, string>()
+
 // 在应用内 WebView 窗口打开（不依赖系统默认浏览器；提权运行时外部打开会"找不到应用程序"）
-const openWindow = async (url: string, label: string, title = '彩虹猫') => {
+const openWindow = async (
+  url: string,
+  label: string,
+  title = '彩虹猫',
+  replaceExisting = false,
+): Promise<boolean> => {
   try {
-    const existing = await WebviewWindow.getByLabel(label)
+    const prevLabel = activeWindowLabels.get(label) ?? label
+    const existing = await WebviewWindow.getByLabel(prevLabel)
     if (existing) {
-      await existing.setFocus()
-      return
+      if (!replaceExisting) {
+        await existing.setFocus()
+        return true
+      }
+      try {
+        await existing.close()
+      } catch {
+        // 忽略关闭失败，改用新 label 避免阻塞
+      }
     }
-    const win = new WebviewWindow(label, {
+    const targetLabel = replaceExisting ? `${label}-${Date.now()}` : label
+    activeWindowLabels.set(label, targetLabel)
+    const win = new WebviewWindow(targetLabel, {
       url,
       title,
       width: 480,
@@ -68,17 +85,47 @@ const openWindow = async (url: string, label: string, title = '彩虹猫') => {
       resizable: true,
     })
     await new Promise<void>((resolve, reject) => {
-      win.once('tauri://created', () => resolve())
-      win.once('tauri://error', (e) => reject(e))
+      let settled = false
+      const done = (fn: () => void) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        fn()
+      }
+      // 防止 tauri://created 在监听注册前已触发导致按钮永久卡在"处理中…"
+      const timer = setTimeout(() => done(resolve), 2500)
+      void win
+        .once('tauri://created', () => done(resolve))
+        .catch(() => done(resolve))
+      void win
+        .once('tauri://error', (e) => done(() => reject(e)))
+        .catch(() => {})
     })
+    return true
   } catch {
     // 兜底：尝试系统浏览器
     try {
       await openWebUrl(url)
+      return true
     } catch {
-      // 忽略
+      return false
     }
   }
+}
+
+// 支付收银台优先用系统浏览器打开（避免内置 WebView2 触发第三方支付"环境检测中"卡顿或拦截跳转）；
+// 仅在提权运行导致系统浏览器打不开时，回退到应用内 WebView 窗口。
+const openPaymentUrl = async (
+  url: string,
+): Promise<'browser' | 'webview' | 'manual'> => {
+  try {
+    await openWebUrl(url)
+    return 'browser'
+  } catch {
+    // 回退到应用内窗口
+  }
+  const ok = await openWindow(url, 'cashier', '支付', true)
+  return ok ? 'webview' : 'manual'
 }
 
 const openPanel = (hashPath: string) => {
@@ -382,6 +429,8 @@ const PurchaseDialog = ({
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
+  const [payUrl, setPayUrl] = useState('')
+  const [copiedPayUrl, setCopiedPayUrl] = useState(false)
   const [noAuth, setNoAuth] = useState(false)
   const loadSeqRef = useRef(0)
 
@@ -418,6 +467,8 @@ const PurchaseDialog = ({
     const stale = () => loadSeqRef.current !== seq
     setError('')
     setDone('')
+    setPayUrl('')
+    setCopiedPayUrl(false)
     setLoadError('')
     const token = localStorage.getItem(AUTH_KEY)
     if (!token) {
@@ -517,6 +568,8 @@ const PurchaseDialog = ({
     setBuying(true)
     setError('')
     setDone('')
+    setPayUrl('')
+    setCopiedPayUrl(false)
     try {
       const saveBody = JSON.stringify({
         plan_id: selected.id,
@@ -563,15 +616,22 @@ const PurchaseDialog = ({
         setDone('开通成功！可关闭本页')
         return
       }
-      const payUrl = cj.data ? String(cj.data) : ''
-      if (!payUrl || payUrl === 'true') {
+      const nextPayUrl = cj.data ? String(cj.data) : ''
+      if (!nextPayUrl || nextPayUrl === 'true') {
         setError('支付发起失败')
         return
       }
-      await openWindow(payUrl, 'cashier', '支付')
-      setDone('已打开支付页面，付款完成后关闭即可')
+      setPayUrl(nextPayUrl)
+      const mode = await openPaymentUrl(nextPayUrl)
+      if (mode === 'browser') {
+        setDone('已在浏览器打开支付页；如提示“环境检测中”请等 3–5 秒，付款后自动到账')
+      } else if (mode === 'webview') {
+        setDone('已打开支付窗口；如无法出码，请点下方按钮用浏览器打开或复制链接')
+      } else {
+        setDone('支付链接已生成，请点击下方按钮打开或复制链接到浏览器付款')
+      }
     } catch {
-      setError(PLAN_LOAD_FAIL_TEXT)
+      setError('发起支付失败，请先点「断开」再重试；如仍卡住请稍后再试')
     } finally {
       setBuying(false)
     }
@@ -728,7 +788,12 @@ const PurchaseDialog = ({
                 return (
                   <div
                     key={`${p.id}-${p.period}`}
-                    onClick={() => setSelected(p)}
+                    onClick={() => {
+                      setSelected(p)
+                      setPayUrl('')
+                      setDone('')
+                      setError('')
+                    }}
                     style={{
                       border: active
                         ? '1.5px solid #e040fb'
@@ -826,7 +891,12 @@ const PurchaseDialog = ({
                   return (
                     <div
                       key={pay.id}
-                      onClick={() => setPayId(pay.id)}
+                      onClick={() => {
+                        setPayId(pay.id)
+                        setPayUrl('')
+                        setDone('')
+                        setError('')
+                      }}
                       style={{
                         flex: 1,
                         textAlign: 'center',
@@ -868,9 +938,61 @@ const PurchaseDialog = ({
                   fontSize: 13,
                   textAlign: 'center',
                   marginTop: 12,
+                  lineHeight: 1.6,
                 }}
               >
                 {done}
+              </div>
+            )}
+            {payUrl && (
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 8,
+                  marginTop: 10,
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => void openPaymentUrl(payUrl)}
+                  style={{
+                    flex: 1,
+                    padding: '9px 10px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(124,255,178,0.45)',
+                    background: 'rgba(124,255,178,0.12)',
+                    color: '#7CFFB2',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  打开支付页面
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void writeText(payUrl)
+                      .then(() => {
+                        setCopiedPayUrl(true)
+                        setTimeout(() => setCopiedPayUrl(false), 3000)
+                      })
+                      .catch(() => {})
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '9px 10px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    background: 'rgba(255,255,255,0.08)',
+                    color: '#fff',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {copiedPayUrl ? '已复制链接' : '复制支付链接'}
+                </button>
               </div>
             )}
             <button

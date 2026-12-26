@@ -566,15 +566,15 @@ describe('panel API host selection', () => {
     assert.equal(/['"]v1\.0\.\d+['"]/.test(updater), false)
     assert.equal(
       JSON.parse(readFileSync('package.json', 'utf8')).version,
-      '1.0.37',
+      '1.0.38',
     )
     assert.equal(
       JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).version,
-      '1.0.37',
+      '1.0.38',
     )
     assert.match(
       readFileSync('src-tauri/Cargo.toml', 'utf8'),
-      /^version = "1.0.37"$/m,
+      /^version = "1.0.38"$/m,
     )
   })
 
