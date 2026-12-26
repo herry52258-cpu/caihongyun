@@ -13,6 +13,9 @@ use sysproxy::Sysproxy;
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 
 const ALLOWED_HOSTS: &[&str] = &[
+    "w1.qzvxkmtpralwne.cfd",
+    "w2.qzvxkmtpralwne.cfd",
+    "w3.qzvxkmtpralwne.cfd",
     "w1.yuntanlu.com",
     "w2.yuntanlu.com",
     "w3.yuntanlu.com",
@@ -25,6 +28,8 @@ const ALLOWED_HOSTS: &[&str] = &[
     "lianjieni.com",
     "p2.yuntanlu.com",
     "k7m2.lianjieni.com",
+    "down.jhfduysbakqozm.cfd",
+    "dl.jhfduysbakqozm.cfd",
     "down.yuntanlu.com",
     "dl.yuntanlu.com",
     "ndl.lianjieni.com",
@@ -440,7 +445,7 @@ mod tests {
     #[test]
     fn allows_only_https_hostnames_on_the_list() {
         assert!(validate_url("https://nlogin.lianjieni.com/api/v1/user/plan/fetch").is_ok());
-        assert!(validate_url("https://down.yuntanlu.com/version-desktop.json").is_ok());
+        assert!(validate_url("https://down.jhfduysbakqozm.cfd/version-desktop.json").is_ok());
         assert!(validate_url("http://nlogin.lianjieni.com/api/v1/user/plan/fetch").is_err());
         assert!(validate_url("https://user:secret@nlogin.lianjieni.com/api/v1/guest/comm/config").is_err());
         assert!(validate_url("https://example.com/api/v1/user/plan/fetch").is_err());

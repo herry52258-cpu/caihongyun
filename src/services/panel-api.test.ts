@@ -112,9 +112,9 @@ describe('panel API host selection', () => {
     assert.deepEqual(
       [...PANEL_API_HOSTS],
       [
-        'w1.yuntanlu.com',
-        'w2.yuntanlu.com',
-        'w3.yuntanlu.com',
+        'w1.qzvxkmtpralwne.cfd',
+        'w2.qzvxkmtpralwne.cfd',
+        'w3.qzvxkmtpralwne.cfd',
         'api.531069.xyz',
         '531069.xyz',
         'np1.lianjieni.com',
@@ -128,15 +128,15 @@ describe('panel API host selection', () => {
     )
     assert.deepEqual(
       [...PANEL_NEW_HOSTS],
-      ['w1.yuntanlu.com', 'w2.yuntanlu.com', 'w3.yuntanlu.com'],
+      ['w1.qzvxkmtpralwne.cfd', 'w2.qzvxkmtpralwne.cfd', 'w3.qzvxkmtpralwne.cfd'],
     )
-    assert.equal(PANEL_API_HOSTS[0], 'w1.yuntanlu.com')
+    assert.equal(PANEL_API_HOSTS[0], 'w1.qzvxkmtpralwne.cfd')
     assert.equal(PANEL_API_HOSTS[PANEL_API_HOSTS.length - 1], 'p2.yuntanlu.com')
     assert.deepEqual(
       [...DOWNLOAD_HOSTS],
-      ['down.yuntanlu.com', 'dl.yuntanlu.com', 'ndl.lianjieni.com'],
+      ['down.jhfduysbakqozm.cfd', 'dl.jhfduysbakqozm.cfd', 'down.yuntanlu.com'],
     )
-    assert.equal(PANEL_WEB_ORIGIN, 'https://w1.yuntanlu.com')
+    assert.equal(PANEL_WEB_ORIGIN, 'https://w1.qzvxkmtpralwne.cfd')
     assert.equal(PANEL_HOST_TIMEOUT_MS, 8_000)
     assert.equal(PANEL_HOST_STAGGER_MS, 1_500)
     assert.equal(PANEL_API_BUDGET_MS, 20_000)
@@ -167,13 +167,13 @@ describe('panel API host selection', () => {
     assert.equal(calls.length, 2)
     assert.equal(
       calls[0].url,
-      'https://w1.yuntanlu.com/api/v1/guest/comm/config',
+      'https://w1.qzvxkmtpralwne.cfd/api/v1/guest/comm/config',
     )
     assert.equal(calls[0].init.method, 'GET')
     assert.equal(calls[0].init.body, undefined)
     assert.equal(
       calls[1].url,
-      'https://w1.yuntanlu.com/api/v1/passport/auth/login',
+      'https://w1.qzvxkmtpralwne.cfd/api/v1/passport/auth/login',
     )
     assert.equal(calls[1].init.method, 'POST')
     assert.equal(calls[1].init.redirect, 'manual')
@@ -202,15 +202,15 @@ describe('panel API host selection', () => {
     assert.equal(calls.length, 3)
     assert.equal(
       calls[0].url,
-      'https://w1.yuntanlu.com/api/v1/guest/comm/config',
+      'https://w1.qzvxkmtpralwne.cfd/api/v1/guest/comm/config',
     )
     assert.equal(
       calls[1].url,
-      'https://w2.yuntanlu.com/api/v1/guest/comm/config',
+      'https://w2.qzvxkmtpralwne.cfd/api/v1/guest/comm/config',
     )
     assert.equal(
       calls[2].url,
-      'https://w2.yuntanlu.com/api/v1/passport/auth/login',
+      'https://w2.qzvxkmtpralwne.cfd/api/v1/passport/auth/login',
     )
     assert.equal(calls[0].init.method, 'GET')
     assert.equal(calls[2].init.method, 'POST')
@@ -233,7 +233,7 @@ describe('panel API host selection', () => {
     const data = await res.json()
     assert.equal(calls.length, 2)
     assert.equal(data.data.auth_data, 'fallback')
-    assert.deepEqual(logs, ['w1.yuntanlu.com: 直连连不上或被拒绝'])
+    assert.deepEqual(logs, ['w1.qzvxkmtpralwne.cfd: 直连连不上或被拒绝'])
     assertSafeText(logs.join('\n'))
   })
 
@@ -250,7 +250,7 @@ describe('panel API host selection', () => {
     )
     assert.equal((await res.json()).data.auth_data, 'fallback')
     assert.equal(calls.length, 2)
-    assert.deepEqual(logs, ['w1.yuntanlu.com: 直连HTTP 502'])
+    assert.deepEqual(logs, ['w1.qzvxkmtpralwne.cfd: 直连HTTP 502'])
     assertSafeText(logs.join('\n'))
   })
 
@@ -271,7 +271,7 @@ describe('panel API host selection', () => {
     const data = await res.json()
     assert.equal(calls.length, 2)
     assert.equal(data.data.subscribe_url, 'https://lianjieni.com/s/example')
-    assert.deepEqual(logs, ['w1.yuntanlu.com: 直连非JSON响应'])
+    assert.deepEqual(logs, ['w1.qzvxkmtpralwne.cfd: 直连非JSON响应'])
   })
 
   it('shows a JSON business rejection immediately and does not try another host', async () => {
@@ -566,21 +566,21 @@ describe('panel API host selection', () => {
     assert.equal(/['"]v1\.0\.\d+['"]/.test(updater), false)
     assert.equal(
       JSON.parse(readFileSync('package.json', 'utf8')).version,
-      '1.0.36',
+      '1.0.37',
     )
     assert.equal(
       JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).version,
-      '1.0.36',
+      '1.0.37',
     )
     assert.match(
       readFileSync('src-tauri/Cargo.toml', 'utf8'),
-      /^version = "1.0.36"$/m,
+      /^version = "1.0.37"$/m,
     )
   })
 
   it('tries a remembered panel host first and then the rest in order', async () => {
     const storage = memoryStorage({
-      [PANEL_HOST_STORAGE_KEY]: 'w2.yuntanlu.com',
+      [PANEL_HOST_STORAGE_KEY]: 'w2.qzvxkmtpralwne.cfd',
     })
     const { fetchImpl, calls } = scripted([
       async () => {
@@ -596,13 +596,13 @@ describe('panel API host selection', () => {
     assert.equal((await res.json()).data.auth_data, 'ok')
     assert.equal(
       calls[0].url,
-      'https://w2.yuntanlu.com/api/v1/passport/auth/login',
+      'https://w2.qzvxkmtpralwne.cfd/api/v1/passport/auth/login',
     )
     assert.equal(
       calls[1].url,
-      'https://w1.yuntanlu.com/api/v1/passport/auth/login',
+      'https://w1.qzvxkmtpralwne.cfd/api/v1/passport/auth/login',
     )
-    assert.equal(storage.getItem(PANEL_HOST_STORAGE_KEY), 'w1.yuntanlu.com')
+    assert.equal(storage.getItem(PANEL_HOST_STORAGE_KEY), 'w1.qzvxkmtpralwne.cfd')
   })
 
   it('ignores a stored address and a rejected host', async () => {
@@ -615,9 +615,9 @@ describe('panel API host selection', () => {
     await panelApiFetch('/passport/auth/login', {}, { fetchImpl, storage })
     assert.equal(
       calls[0].url,
-      'https://w1.yuntanlu.com/api/v1/passport/auth/login',
+      'https://w1.qzvxkmtpralwne.cfd/api/v1/passport/auth/login',
     )
-    storage.setItem(PANEL_HOST_STORAGE_KEY, 'w1.yuntanlu.com')
+    storage.setItem(PANEL_HOST_STORAGE_KEY, 'w1.qzvxkmtpralwne.cfd')
     const second = scripted([
       async () => jsonResponse(200, { data: { auth_data: 'ok' } }),
     ])
@@ -628,7 +628,7 @@ describe('panel API host selection', () => {
     )
     assert.equal(
       second.calls[0].url,
-      'https://w1.yuntanlu.com/api/v1/passport/auth/login',
+      'https://w1.qzvxkmtpralwne.cfd/api/v1/passport/auth/login',
     )
     assert.equal(second.calls[0].url.includes('203.0.113.10'), false)
     storage.setItem(PANEL_HOST_STORAGE_KEY, 'login.lianjieni.com')
@@ -642,7 +642,7 @@ describe('panel API host selection', () => {
     )
     assert.equal(
       third.calls[0].url,
-      'https://w1.yuntanlu.com/api/v1/passport/auth/login',
+      'https://w1.qzvxkmtpralwne.cfd/api/v1/passport/auth/login',
     )
   })
 
@@ -674,9 +674,9 @@ describe('panel API host selection', () => {
       hostTimeoutMs: 20,
       budgetMs: 5_000,
     })
-    assert.equal(registerUrl, 'https://w1.yuntanlu.com/#/register')
+    assert.equal(registerUrl, 'https://w1.qzvxkmtpralwne.cfd/#/register')
     assert.equal(registerUrl.includes('p1.yuntanlu.com'), false)
-    assert.equal(calls[0], 'https://w1.yuntanlu.com/api/v1/guest/comm/config')
+    assert.equal(calls[0], 'https://w1.qzvxkmtpralwne.cfd/api/v1/guest/comm/config')
     assert.equal(calls.length, PANEL_WEB_HOSTS.length)
     assert.equal(
       calls.some((item) => item.includes('p1.yuntanlu.com')),
@@ -691,8 +691,8 @@ describe('panel API host selection', () => {
           : Promise.resolve(jsonResponse(200, { data: { ok: true } })),
       storage: working,
     })
-    assert.equal(forgetUrl, 'https://w1.yuntanlu.com/#/forget')
-    assert.equal(working.getItem(PANEL_HOST_STORAGE_KEY), 'w1.yuntanlu.com')
+    assert.equal(forgetUrl, 'https://w1.qzvxkmtpralwne.cfd/#/forget')
+    assert.equal(working.getItem(PANEL_HOST_STORAGE_KEY), 'w1.qzvxkmtpralwne.cfd')
   })
 
   it('starts the next host before the first timeout and aborts the loser', async () => {
@@ -830,32 +830,32 @@ describe('panel API host selection', () => {
   it('rewrites download links onto the host that answered', () => {
     assert.equal(
       preferDownloadUrl(
-        'https://dl.yuntanlu.com/downloads/caihongmao-windows-v1.0.30.exe',
-        'down.yuntanlu.com',
+        'https://dl.jhfduysbakqozm.cfd/downloads/caihongmao-windows-v1.0.37.exe',
+        'down.jhfduysbakqozm.cfd',
       ),
-      'https://down.yuntanlu.com/downloads/caihongmao-windows-v1.0.30.exe',
+      'https://down.jhfduysbakqozm.cfd/downloads/caihongmao-windows-v1.0.37.exe',
     )
     assert.equal(
       preferDownloadUrl(
-        'https://dl.yuntanlu.com/downloads/a.exe',
-        'ndl.lianjieni.com',
+        'https://dl.jhfduysbakqozm.cfd/downloads/a.exe',
+        'down.yuntanlu.com',
       ),
-      'https://ndl.lianjieni.com/downloads/a.exe',
+      'https://down.yuntanlu.com/downloads/a.exe',
     )
     assert.equal(
       preferDownloadUrl(
         'https://203.0.113.10/downloads/a.exe',
-        'down.yuntanlu.com',
+        'down.jhfduysbakqozm.cfd',
       ),
       '',
     )
     assert.equal(
-      preferDownloadUrl('http://down.yuntanlu.com/a.exe', 'ndl.lianjieni.com'),
+      preferDownloadUrl('http://down.jhfduysbakqozm.cfd/a.exe', 'down.yuntanlu.com'),
       '',
     )
     assert.equal(
-      preferDownloadUrl('https://dl.yuntanlu.com/a.exe', '203.0.113.10'),
-      'https://dl.yuntanlu.com/a.exe',
+      preferDownloadUrl('https://dl.jhfduysbakqozm.cfd/a.exe', '203.0.113.10'),
+      'https://dl.jhfduysbakqozm.cfd/a.exe',
     )
   })
 

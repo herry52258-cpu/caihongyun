@@ -24,7 +24,7 @@ import {
 // 当前版本从正在运行的应用读取（Tauri getVersion，预览回退 package.json）。
 // 同目录的 version.json 是安卓清单，字段不同，桌面版不读它。
 
-// 下载站先 down.yuntanlu.com，再 dl.yuntanlu.com，ndl.lianjieni.com 兜底。
+// 下载站先 down.jhfduysbakqozm.cfd，再 dl.jhfduysbakqozm.cfd，down.yuntanlu.com 兜底。
 const UPDATE_HOSTS = DOWNLOAD_HOSTS
 
 function updateFailReason(status: number): PanelFailReason {

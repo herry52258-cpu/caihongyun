@@ -3,9 +3,9 @@
 // 旧域名国内经常不通，只做兜底，不记成优先入口，避免拖住首屏。
 // 总预算到点就停，给用户一句大白话。
 export const PANEL_NEW_HOSTS = [
-  'w1.yuntanlu.com',
-  'w2.yuntanlu.com',
-  'w3.yuntanlu.com',
+  'w1.qzvxkmtpralwne.cfd',
+  'w2.qzvxkmtpralwne.cfd',
+  'w3.qzvxkmtpralwne.cfd',
 ] as const
 
 export const PANEL_WEB_HOSTS = [
@@ -37,9 +37,9 @@ export const PANEL_WEB_ORIGIN = `https://${PANEL_WEB_HOSTS[0]}`
 
 // 下载站。桌面更新清单和安装包先走 down / dl，ndl 只做兜底。
 export const DOWNLOAD_HOSTS = [
+  'down.jhfduysbakqozm.cfd',
+  'dl.jhfduysbakqozm.cfd',
   'down.yuntanlu.com',
-  'dl.yuntanlu.com',
-  'ndl.lianjieni.com',
 ] as const
 
 /**
